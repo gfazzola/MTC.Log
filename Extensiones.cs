@@ -9,10 +9,29 @@ namespace MTC.Log
 {
     public static class Extensiones
     {
+        #region enganche de excepciones
+        /// <summary>
+        /// Punto de enganche para quien quiera enterarse de cada excepcion que pasa por estas extensiones
+        /// (por ejemplo MTC.Telemetria, que la cuenta por firma). MTC.Log no sabe quien se engancha.
+        /// null = nadie escucha. Lo que haga el que escucha nunca rompe al que llama.
+        /// </summary>
+        public static Action<Exception> alRegistrarExcepcion { get; set; }
+
+        static void notificarExcepcion(Exception ex)
+        {
+            var accion = alRegistrarExcepcion;
+            if (accion == null || ex == null)
+                return;
+            try { accion(ex); }
+            catch { /* el enganche nunca rompe al que esta manejando su propia excepcion */ }
+        }
+        #endregion
+
         #region excepciones
 
         public static void logearExcepcionFallback(this Exception ex, ILoggerSink log, string carpeta, string metodo, string carpetaLogs = "Logs")
         {
+            notificarExcepcion(ex);
             if (log != null)
                 log.Error($"__inicializar: {ex.Message}", true);
             else
@@ -44,6 +63,7 @@ namespace MTC.Log
 
         public static string armarMensajeErrorExcepcionMetodo(this Exception ex, string prefijo = "", [CallerMemberName] string memberName = "")
         {
+            notificarExcepcion(ex);
             var result = $"{memberName}: {ex.Message}";
 
             if (!string.IsNullOrEmpty(prefijo))
@@ -59,6 +79,7 @@ namespace MTC.Log
                                                                           [CallerFilePath] string file = "",
                                                                           [CallerLineNumber] int line = 0*/)
         {
+            notificarExcepcion(ex);
             if (!trace)
             {
                 var result = ex.InnerException == null ? ex.Message : $"{ex.Message}. Info. adic.: {ex.InnerException.Message}";
@@ -103,6 +124,7 @@ namespace MTC.Log
 
         public static List<string> traceException(this Exception ex)
         {
+            notificarExcepcion(ex);
             List<string> result = new();
             try
             {
